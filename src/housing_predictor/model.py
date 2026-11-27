@@ -74,3 +74,31 @@ class LinearRegression:
             raise ValueError("X must contain the same number of features used during training.")
 
         return self._forward(X)
+
+
+class RidgeRegression(LinearRegression):
+
+    def __init__(self, learning_rate=0.01, n_iterations=1000, alpha=0.1):
+        super().__init__(learning_rate, n_iterations)
+
+        if alpha < 0:
+            raise ValueError("alpha must be non-negative.")
+
+        self.alpha = alpha
+
+    def _compute_loss(self, y_true, y_pred):
+        """Calculate MSE plus the L2 regularization penalty."""
+        mse = super()._compute_loss(y_true, y_pred)
+        penalty = self.alpha * np.sum(self.weights ** 2)
+
+        return mse + penalty
+
+    def _compute_gradients(self, X, y_true, y_pred):
+        """Calculate gradients including the L2 regularization term."""
+        dw, db = super()._compute_gradients(
+            X, y_true, y_pred
+        )
+
+        dw += 2 * self.alpha * self.weights
+
+        return dw, db
