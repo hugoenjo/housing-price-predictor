@@ -1,6 +1,30 @@
 # Housing Price Predictor
 
+[![Tests](https://github.com/hugoenjo/housing-price-predictor/actions/workflows/tests.yml/badge.svg)](https://github.com/hugoenjo/housing-price-predictor/actions/workflows/tests.yml)
+![Python](https://img.shields.io/badge/python-3.13-blue)
+
 A small, reproducible machine-learning project for regression on the **California Housing** dataset. The project focuses on understanding the mathematics and implementation of regression models rather than treating a library estimator as a black box.
+
+## Results
+
+All candidates are trained on the same split (13,209 train / 3,303 validation / 4,128 test observations) and the best one is chosen **only on validation MSE**. The test set is used once, at the end.
+
+| Model | Validation MSE |
+|---|---|
+| **Random Forest** (scikit-learn) | **0.2773** |
+| Linear regression (NumPy, from scratch) | 0.4690 |
+| Ridge, alpha = 0.001 (NumPy, from scratch) | 0.4692 |
+| Polynomial regression, degree 2 | 0.5786 |
+
+**Selected model on the held-out test set:** R² = **0.80** · MAE = **0.336** (≈ $33,500) · MSE = 0.263
+
+Target values are in units of $100,000. The error grows for expensive houses (MAE ≈ $76,000 above $400k), partly because the dataset caps prices at about $500,000.
+
+| Residual analysis | Feature importance |
+|---|---|
+| ![Residual analysis](results/figures/residual_analysis.png) | ![Feature importance](results/figures/feature_importance.png) |
+
+*Numbers produced by `python -m housing_predictor.compare_models` with `random_state=42`.*
 
 ## What is implemented
 
@@ -10,12 +34,17 @@ A small, reproducible machine-learning project for regression on the **Californi
 - A custom standard scaler.
 - Feature engineering for rooms per occupant and bedroom-to-room ratio.
 - Train, validation, and test splitting.
-- Model selection across several Ridge regularization strengths using validation MSE.
+- Polynomial (degree 2) feature expansion.
+- Model selection across linear, Ridge, polynomial and Random Forest candidates using validation MSE.
+- Random Forest hyperparameter tuning with randomized search and 5-fold cross-validation.
 - Evaluation with MSE, MAE, and R².
 - Residual calculations and diagnostic plots.
-- Unit tests for model training, predictions, regularization, and preprocessing.
+- Error analysis by price range and by geographic region.
+- A **REST API with FastAPI** that serves the trained model, with input validation.
+- An interactive command-line predictor.
+- 47 unit tests (models, preprocessing, features, metrics, diagnostics, API), run automatically with GitHub Actions.
 
-The California Housing data loader uses scikit-learn's dataset-fetching utility. The regression and scaling implementations in this project are custom NumPy code.
+The California Housing data loader uses scikit-learn's dataset-fetching utility. The linear/Ridge regression and scaling implementations are custom NumPy code; the Random Forest uses scikit-learn as a strong baseline to compare against.
 
 ## Project structure
 
@@ -27,14 +56,21 @@ housing-price-predictor/
 │       ├── features.py
 │       ├── preprocessing.py
 │       ├── model.py
+│       ├── polynomial.py
 │       ├── train.py
 │       ├── compare_models.py
+│       ├── cross_validation.py
+│       ├── tune_random_forest.py
 │       ├── evaluate.py
-│       └── diagnostics.py
+│       ├── diagnostics.py
+│       ├── save_model.py
+│       ├── predict.py
+│       └── api.py
 ├── tests/
 │   ├── test_model.py
-│   ├── test_preprocessing.py
+│   ├── test_api.py
 │   └── ...
+├── models/          # trained Random Forest (Git LFS)
 ├── results/
 │   └── figures/
 ├── requirements.txt
@@ -43,7 +79,8 @@ housing-price-predictor/
 
 ## Requirements
 
-- Python 3.10 or newer.
+- Python 3.13 (the version used for development and CI).
+- [Git LFS](https://git-lfs.com/) to download the trained model (`git lfs pull`).
 - Internet access the first time the California Housing dataset is downloaded.
 
 ## Installation
@@ -90,6 +127,36 @@ PYTHONPATH=src python -m housing_predictor.compare_models
 
 The script also reports metrics for capped and uncapped target values and saves residual diagnostics under `results/figures/`.
 
+## Use the trained model
+
+The trained Random Forest is stored in `models/` with Git LFS. To retrain and save it yourself:
+
+```bash
+PYTHONPATH=src python -m housing_predictor.tune_random_forest
+```
+
+**REST API** (interactive docs at http://127.0.0.1:8000/docs):
+
+```bash
+PYTHONPATH=src uvicorn housing_predictor.api:app --reload
+```
+
+Example request:
+
+```bash
+curl -X POST http://127.0.0.1:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{"MedInc": 5, "HouseAge": 20, "AveRooms": 6, "AveBedrms": 1, "Population": 800, "AveOccup": 3, "Latitude": 34, "Longitude": -118}'
+```
+
+**Command-line app:**
+
+```bash
+PYTHONPATH=src python -m housing_predictor.predict
+```
+
+(On Windows PowerShell, set `$env:PYTHONPATH = "src"` first and drop the `PYTHONPATH=src` prefix.)
+
 ## Run the tests
 
 **Windows PowerShell**
@@ -110,7 +177,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 3. Split the data into a development set and a held-out test set.
 4. Split the development data into training and validation subsets.
 5. Fit the scaler on training data only, then transform validation and test data with the same statistics.
-6. Train linear and Ridge regression candidates.
+6. Train linear, Ridge, polynomial and Random Forest candidates.
 7. Select the candidate with the lowest validation MSE.
 8. Evaluate the selected candidate on the test set and inspect residuals.
 
@@ -141,7 +208,7 @@ The bias is not regularized in this implementation.
 ## Current development notes
 
 - The comparison workflow includes feature engineering; the simpler `train.py` workflow currently trains on the original feature set. These are separate entry points and should not be treated as identical experiments.
-- Reported metrics should be generated locally and committed only with the command, environment, and split configuration needed to reproduce them.
+- The metrics in [Results](#results) come from a single fixed split (`random_state=42`); other seeds will give slightly different numbers.
 - This project is educational and is not intended for real-estate valuation or financial decisions.
 
 ## Learning goals
