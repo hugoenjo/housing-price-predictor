@@ -5,6 +5,8 @@
 
 A small, reproducible machine-learning project for regression on the **California Housing** dataset. The project focuses on understanding the mathematics and implementation of regression models rather than treating a library estimator as a black box.
 
+> **En resumen:** regresión lineal y Ridge implementadas a mano en NumPy (descenso de gradiente, regularización L2 y escalador propio) y comparadas con regresión polinómica y un Random Forest. El mejor modelo logra **R² = 0,80** en el conjunto de test, que solo se usa una vez al final, sin fuga de datos entre entrenamiento, validación y test. El modelo se sirve con una **API REST en FastAPI**. **47 tests** en GitHub Actions.
+
 ## Results
 
 All candidates are trained on the same split (13,209 train / 3,303 validation / 4,128 test observations) and the best one is chosen **only on validation MSE**. The test set is used once, at the end.
@@ -205,6 +207,10 @@ Ridge loss = MSE + alpha * sum(w^2)
 
 The bias is not regularized in this implementation.
 
+## Qué aprendí
+
+Que lo más fácil de hacer mal no es el modelo sino el proceso: ajustar el escalador solo con los datos de entrenamiento y no mirar el conjunto de test hasta el final. También que mi regresión lineal hecha a mano funcionaba, pero tenía un límite claro: el Random Forest reduce mucho el error, y el análisis de residuos muestra que el modelo falla bastante más en las casas caras, en parte porque el dataset corta los precios en unos 500.000 $. Y que servir un modelo con una API obliga a validar las entradas y a escribir tests que en un notebook nunca harían falta.
+
 ## Current development notes
 
 - The comparison workflow includes feature engineering; the simpler `train.py` workflow currently trains on the original feature set. These are separate entry points and should not be treated as identical experiments.
@@ -221,4 +227,4 @@ The bias is not regularized in this implementation.
 
 ## Author
 
-Hugo Enjo
+**Hugo Enjo** · [GitHub profile](https://github.com/hugoenjo)
